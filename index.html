@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>Mi tablero eBird</title>
+  <script src="https://jsdelivr.net"></script>
+</head>
+<body>
+  <input type="file" id="csvInput" accept=".csv" />
+  <div id="stats"></div>
+  <ul id="speciesList"></ul>
+
+  <script>
+    // Ejemplo: especies con foto (clave: nombre científico)
+    const SPECIES_WITH_PHOTOS = new Set([
+      "Troglodytes aedon",
+      "Pitangus sulphuratus"
+    ]);
+
+    document.getElementById("csvInput").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      Papa.parse(file, {
+        header: true,
+        skipEmptyLines: true,
+        complete: ({ data }) => {
+          const checklists = new Set();
+          const species = new Map();
+
+          for (const row of data) {
+            if (row["Submission ID"]) checklists.add(row["Submission ID"]);
+            const cat = (row["Category"] || "").toLowerCase();
+            if (cat !== "species") continue;
+
+            const sci = (row["Scientific Name"] || "").trim();
+            if (!sci) continue;
+            if (!species.has(sci)) {
+              species.set(sci, row["Common Name"] || sci);
+            }
+          }
+
+          const totalSpecies = species.size;
+          const withPhoto = [...species.keys()].filter(s => SPECIES_WITH_PHOTOS.has(s)).length;
+          const pct = totalSpecies ? ((withPhoto / totalSpecies) * 100).toFixed(1) : 0;
+
+          document.getElementById("stats").innerHTML = `
+            <p><strong>Listas:</strong> ${checklists.size}</p>
+            <p><strong>Especies:</strong> ${totalSpecies}</p>
+            <p><strong>Con foto:</strong> ${withPhoto} (${pct}%)</p>
+          `;
+
+          const ul = document.getElementById("speciesList");
+          ul.innerHTML = [...species.entries()]
+            .sort((a, b) => a[1].localeCompare(b[1], "es"))
+            .map(([sci, common]) => {
+              const badge = SPECIES_WITH_PHOTOS.has(sci) ? "📷" : "—";
+              return `<li>${badge} <strong>${common}</strong> <em>(${sci})</em></li>`;
+            })
+            .join("");
+        }
+      });
+    });
+  </script>
+</body>
+</html>
